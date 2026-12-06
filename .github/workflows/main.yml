@@ -32,6 +32,12 @@ jobs:
           }
           $root = $req.Directory.Parent.FullName
           Write-Host "Proyecto encontrado en: $root"
+          $need = @("MC-Assistant.spec","launcher.py","frontend/index.html","backend/app/paths.py","backend/app/main.py","backend/app/db.py","backend/app/business.py","backend/app/catalog.json")
+          $missing = $need | Where-Object { -not (Test-Path (Join-Path $root $_)) }
+          if ($missing) {
+            Write-Error "Faltan archivos en el repositorio: $($missing -join ', ')"
+            exit 1
+          }
           "root=$root" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           $v = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "dev-${{ github.run_number }}" }
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -76,8 +82,11 @@ jobs:
           $name = "MC-Assistant-windows-${{ steps.find.outputs.version }}"
           New-Item -ItemType Directory -Path "dist/MC-Assistant" | Out-Null
           Move-Item dist/MC-Assistant.exe dist/MC-Assistant/
-          Copy-Item .env.example dist/MC-Assistant/.env.example
-          Copy-Item README.md dist/MC-Assistant/
+          @("# Escribe tu clave entre NVIDIA_API_KEY= y el final de la linea. No compartas este archivo.",
+            "NVIDIA_API_KEY=",
+            "NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1",
+            "OLLAMA_URL=http://localhost:11434") | Set-Content dist/MC-Assistant/.env -Encoding ascii
+          if (Test-Path README.md) { Copy-Item README.md dist/MC-Assistant/ }
           Compress-Archive -Path dist/MC-Assistant -DestinationPath "$name.zip"
           (Get-FileHash "$name.zip" -Algorithm SHA256).Hash | Out-File "$name.zip.sha256" -Encoding ascii
           Move-Item "$name.zip", "$name.zip.sha256" $env:GITHUB_WORKSPACE
